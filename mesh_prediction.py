@@ -132,9 +132,9 @@ def _point_layer(m,points):
     # One GeoJSON MultiLineString per observation, rendered on a canvas.
     features=[]
     for lat,lon in points[['lat','lon']].drop_duplicates().itertuples(index=False,name=None):
-        dy=.00025; dx=dy/max(.2,np.cos(np.deg2rad(lat)))
+        dy=.00075; dx=dy/max(.2,np.cos(np.deg2rad(lat)))
         features.append({'type':'Feature','properties':{},'geometry':{'type':'MultiLineString','coordinates':[[[lon-dx,lat-dy],[lon+dx,lat+dy]],[[lon-dx,lat+dy],[lon+dx,lat-dy]]]}})
-    folium.GeoJson({'type':'FeatureCollection','features':features},name='観測地点（×）',style_function=lambda f:{'color':'#111111','weight':1.5,'opacity':.85}).add_to(m)
+    folium.GeoJson({'type':'FeatureCollection','features':features},name='観測地点（×）',style_function=lambda f:{'color':'#111111','weight':2.5,'opacity':.85}).add_to(m)
 
 def _legend(m,title,entries):
     from branca.element import Element
