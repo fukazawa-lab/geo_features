@@ -169,7 +169,7 @@ def _finish_map(m, path=None):
     
 def mesh_map(d,column=None,points=None,path=None,risk=False,title=None):
     from matplotlib.colors import to_hex
-    m=_base_map(d)
+    m=_base_map(d, points=points)
     if column is None:
         _mesh_layer(m,d,['#dddddd']*len(d),'対象メッシュ',opacity=.15)
     else:
@@ -285,8 +285,8 @@ def refit_predict(X,y,cols,area,output,seed=42):
     result['rf_score']=scores; result.to_csv(out/'mesh_predictions.csv',index=False); return result
 
 
-def sample_map(area,samples,path=None):
-    m=_base_map(area)
+def sample_map(area,samples,path=None,points=None):
+    m=_base_map(area, points=points)
     labels=area.meshcode.map(samples.set_index('meshcode').label)
     colors=labels.map({0:'#3979bd',1:'#dc453b'}).fillna('#eeeeee').tolist()
     _mesh_layer(m,area,colors,'正例・負例',opacity=.65)
