@@ -69,13 +69,49 @@ def polygons(d):
     c=d.meshcode.astype(str); a=c.str[:2].astype(int)*2/3+c.str[4].astype(int)/12+c.str[6].astype(int)/120; b=100+c.str[2:4].astype(int)+c.str[5].astype(int)/8+c.str[7].astype(int)/80
     x=b.to_numpy(); y=a.to_numpy(); return np.stack([np.column_stack([x,y]),np.column_stack([x+1/80,y]),np.column_stack([x+1/80,y+1/120]),np.column_stack([x,y+1/120])],axis=1)
 
-def _base_map(d):
+
+def _base_map(d, points=None):
     import folium
-    if d.empty: raise ValueError('No meshes to map')
-    m=folium.Map(location=[float(d.latitude.mean()),float(d.longitude.mean())],tiles=None,prefer_canvas=True,control_scale=True)
-    folium.TileLayer(tiles='https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',attr='国土地理院',name='地理院地図（淡色）',max_zoom=18).add_to(m)
-    folium.TileLayer(tiles='https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',attr='国土地理院',name='地理院地図（標準）',max_zoom=18,show=False).add_to(m)
-    v=polygons(d); m.fit_bounds([[float(v[:,:,1].min()),float(v[:,:,0].min())],[float(v[:,:,1].max()),float(v[:,:,0].max())]])
+
+    if d.empty:
+        raise ValueError('No meshes to map')
+
+    m = folium.Map(
+        location=[float(d.latitude.mean()), float(d.longitude.mean())],
+        tiles=None,
+        prefer_canvas=True,
+        control_scale=True
+    )
+
+    folium.TileLayer(
+        tiles='https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
+        attr='国土地理院',
+        name='地理院地図（淡色）',
+        max_zoom=18
+    ).add_to(m)
+
+    folium.TileLayer(
+        tiles='https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',
+        attr='国土地理院',
+        name='地理院地図（標準）',
+        max_zoom=18,
+        show=False
+    ).add_to(m)
+
+    # 観測地点に合わせて初期表示範囲を設定
+    if points is not None and not points.empty:
+        m.fit_bounds([
+            [float(points.lat.min()), float(points.lon.min())],
+            [float(points.lat.max()), float(points.lon.max())]
+        ], padding=(30, 30), max_zoom=13)
+
+    else:
+        v = polygons(d)
+        m.fit_bounds([
+            [float(v[:, :, 1].min()), float(v[:, :, 0].min())],
+            [float(v[:, :, 1].max()), float(v[:, :, 0].max())]
+        ])
+
     return m
 
 def _mesh_layer(m,d,colors,name,column=None,opacity=.5):
