@@ -46,7 +46,7 @@ def select_area(d,prefectures,bbox=None):
     if r.empty: raise ValueError('No meshes in selected area')
     return r.copy()
 
-def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode"):
+def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode", exclude_boundary_meshes=False):
     """Select meshes using official third-mesh municipality crosswalks.
 
     Parameters
@@ -59,8 +59,10 @@ def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode"):
         Directory of extracted 01.csv..47.csv or meshcode.zip.
         Source files are Shift-JIS/CP932.
 
-    The source may have the same 1 km mesh attributed to multiple
-    municipalities. The union is used; no duplicate meshes result.
+    exclude_boundary_meshes : bool
+        If True, exclude meshes also registered to any unselected municipality
+        in the nationwide crosswalk. Shared meshes within selected areas remain.
+        This is a crosswalk-based rule, not a geometric containment test.
     """
     if not isinstance(area_pairs, (list, tuple)) or not area_pairs:
         raise ValueError('AREA_PAIRS に (都道府県名, 市区町村名) の組を1件以上指定してください。')
@@ -68,6 +70,7 @@ def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode"):
     if not source.exists():
         raise FileNotFoundError(f'メッシュ・自治体対応表がありません: {source}')
     selected = set()
+    selected_municipalities = set()
     cache = {}
     for entry in area_pairs:
         if not isinstance(entry, (list, tuple)) or len(entry) != 2:
@@ -117,6 +120,25 @@ def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode"):
             raise ValueError(f'{prefecture} {name}: 対応表のメッシュが特徴量DBにありません。')
         print(f'{prefecture} {name}: 対応表 {len(codes):,} / DB内 {len(matched_db):,} メッシュ')
         selected.update(matched_db)
+        selected_municipalities.update(part['都道府県市区町村コード'].dropna().str.strip().map(lambda x: (code, x)))
+    if exclude_boundary_meshes:
+        shared = set()
+        # Read all prefectures, including unselected ones, to catch prefectural borders.
+        for code in CODES.values():
+            filename = f'{code}.csv'
+            if code in cache:
+                cross = cache[code]
+            elif source.is_dir():
+                cross = pd.read_csv(source / filename, encoding='cp932', dtype=str)
+            else:
+                with zipfile.ZipFile(source) as z:
+                    cross = pd.read_csv(io.BytesIO(z.read(filename)), encoding='cp932', dtype=str)
+            mesh = cross['基準メッシュ・コード'].str.strip().str.zfill(8)
+            municipality = cross['都道府県市区町村コード'].str.strip()
+            allowed = {m for c, m in selected_municipalities if c == code}
+            shared.update(mesh[mesh.isin(selected) & ~municipality.isin(allowed)])
+        selected.difference_update(shared)
+        print(f'境界共有メッシュ除外: {len(shared):,} メッシュ')
     area = d[d['meshcode'].astype(str).isin(selected)].copy()
     if area.empty:
         raise ValueError('指定地域に該当するメッシュがありません。')
