@@ -67,8 +67,6 @@ def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode", e
     if not isinstance(area_pairs, (list, tuple)) or not area_pairs:
         raise ValueError('AREA_PAIRS に (都道府県名, 市区町村名) の組を1件以上指定してください。')
     source = Path(meshcode_source)
-    if not source.exists():
-        raise FileNotFoundError(f'メッシュ・自治体対応表がありません: {source}')
     selected = set()
     selected_municipalities = set()
     cache = {}
@@ -82,16 +80,9 @@ def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode", e
         if code not in cache:
             filename = f'{code}.csv'
             if source.is_dir():
-                file = source / filename
-                if not file.is_file():
-                    raise FileNotFoundError(f'{prefecture} の対応表 {file} がありません。')
-                cross = pd.read_csv(file, encoding='cp932', dtype=str)
+                cross = pd.read_csv(source / filename, encoding='cp932', dtype=str)
             else:
-                if not zipfile.is_zipfile(source):
-                    raise ValueError(f'ZIP形式の対応表ではありません: {source}')
                 with zipfile.ZipFile(source) as z:
-                    if filename not in z.namelist():
-                        raise FileNotFoundError(f'{source} に {filename} が入っていません。')
                     cross = pd.read_csv(io.BytesIO(z.read(filename)), encoding='cp932', dtype=str)
             required = {'都道府県市区町村コード', '市区町村名', '基準メッシュ・コード'}
             if not required.issubset(cross.columns):
@@ -144,16 +135,6 @@ def select_area_regions(d, area_pairs, meshcode_source="common_data/meshcode", e
         raise ValueError('指定地域に該当するメッシュがありません。')
     print(f'地域の和集合: {len(area):,} メッシュ')
     return area
-
-
-def task_feature_exclusions(point_file, task='classification'):
-    """Exclude direct OSM proxies of the labels to reduce target leakage."""
-    name = Path(point_file).stem.lower()
-    if name == 'aed':
-        return ['osm_count_emergency_defibrillator', 'osm_count_emergency_total']
-    if name == 'bigmall':
-        return ['osm_count_shop_mall', 'osm_count_shop_total']
-    return []
 
 
 def filter_population(area, population_only=False, min_population=1):
